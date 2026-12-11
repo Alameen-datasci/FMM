@@ -3,40 +3,28 @@
 #include <stdexcept>
 #include <cstdint>
 #include <limits>
+#include "cuda_buffer.hpp"
 #include "FMM_CUDA.hpp"
 
 
 class MortonCudaTest : public ::testing::Test {
 protected:
-    double* d_pos_x = nullptr;
-    double* d_pos_y = nullptr;
-    double* d_pos_z = nullptr;
-    std::uint64_t* d_morton = nullptr;
-    std::uint32_t* d_particle_id = nullptr;
+    static constexpr std::size_t kCapacity = 25;
 
-    void SetUp() override {
-        ASSERT_EQ(cudaMalloc(reinterpret_cast<void**>(&d_pos_x), 25 * sizeof(double)), cudaSuccess);
-        ASSERT_EQ(cudaMalloc(reinterpret_cast<void**>(&d_pos_y), 25 * sizeof(double)), cudaSuccess);
-        ASSERT_EQ(cudaMalloc(reinterpret_cast<void**>(&d_pos_z), 25 * sizeof(double)), cudaSuccess);
-        ASSERT_EQ(cudaMalloc(reinterpret_cast<void**>(&d_morton), 25 * sizeof(std::uint64_t)), cudaSuccess);
-        ASSERT_EQ(cudaMalloc(reinterpret_cast<void**>(&d_particle_id), 25 * sizeof(std::uint32_t)), cudaSuccess);
-    }
+    DeviceBuffer<double> d_pos_x = makeDeviceBuffer<double>(kCapacity);
+    DeviceBuffer<double> d_pos_y = makeDeviceBuffer<double>(kCapacity);
+    DeviceBuffer<double> d_pos_z = makeDeviceBuffer<double>(kCapacity);
+    DeviceBuffer<std::uint64_t> d_morton = makeDeviceBuffer<std::uint64_t>(kCapacity);
+    DeviceBuffer<std::uint32_t> d_particle_id = makeDeviceBuffer<std::uint32_t>(kCapacity);
 
-    void TearDown() override {
-        EXPECT_EQ(cudaFree(d_pos_x), cudaSuccess);
-        EXPECT_EQ(cudaFree(d_pos_y), cudaSuccess);
-        EXPECT_EQ(cudaFree(d_pos_z), cudaSuccess);
-        EXPECT_EQ(cudaFree(d_morton), cudaSuccess);
-        EXPECT_EQ(cudaFree(d_particle_id), cudaSuccess);
-    }
 };
 
 TEST_F(MortonCudaTest, RejectsZeroResolution) {
     EXPECT_THROW(
         computeMortonCodesCUDA(
-            d_pos_x, d_pos_y, d_pos_z,
+            d_pos_x.get(), d_pos_y.get(), d_pos_z.get(),
             0.0, 0.0, 0.0, 1.0, 0,
-            1, d_morton, d_particle_id
+            1, d_morton.get(), d_particle_id.get()
         ),
         std::invalid_argument
     );
@@ -54,20 +42,20 @@ TEST_F(MortonCudaTest, ZeroParticle) {
 
 TEST_F(MortonCudaTest, OneParticleAtLowerBounds) {
     const double x = 0.0, y = 0.0, z = 0.0;
-    ASSERT_EQ(cudaMemcpy(d_pos_x, &x, sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
-    ASSERT_EQ(cudaMemcpy(d_pos_y, &y, sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
-    ASSERT_EQ(cudaMemcpy(d_pos_z, &z, sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(d_pos_x.get(), &x, sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(d_pos_y.get(), &y, sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(d_pos_z.get(), &z, sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
 
     computeMortonCodesCUDA(
-        d_pos_x, d_pos_y, d_pos_z,
+        d_pos_x.get(), d_pos_y.get(), d_pos_z.get(),
         0.0, 0.0, 0.0, 1.0, 2, 1,
-        d_morton, d_particle_id
+        d_morton.get(), d_particle_id.get()
     );
 
     std::uint64_t morton = 99; // 99 is a placeholder, initializing with value make debugging easy.
     std::uint32_t particle_id = 99; // 99 is a placeholder, initializing with value make debugging easy.
-    ASSERT_EQ(cudaMemcpy(&morton, d_morton, sizeof(morton), cudaMemcpyDeviceToHost), cudaSuccess);
-    ASSERT_EQ(cudaMemcpy(&particle_id, d_particle_id, sizeof(particle_id), cudaMemcpyDeviceToHost), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(&morton, d_morton.get(), sizeof(morton), cudaMemcpyDeviceToHost), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(&particle_id, d_particle_id.get(), sizeof(particle_id), cudaMemcpyDeviceToHost), cudaSuccess);
 
     EXPECT_EQ(morton, 0u);
     EXPECT_EQ(particle_id, 0u);
@@ -78,9 +66,9 @@ TEST_F(MortonCudaTest, RejectsNonFiniteBounds) {
 
     EXPECT_THROW(
         computeMortonCodesCUDA(
-            d_pos_x, d_pos_y, d_pos_z,
+            d_pos_x.get(), d_pos_y.get(), d_pos_z.get(),
             0.0, nan, 0.0,              // Here ymin = nan
-            1.0, 1, 1, d_morton, d_particle_id
+            1.0, 1, 1, d_morton.get(), d_particle_id.get()
         ),
         std::invalid_argument
     );
@@ -91,9 +79,9 @@ TEST_F(MortonCudaTest, RejectsInvalidResolution) {
 
     EXPECT_THROW(
         computeMortonCodesCUDA(
-            d_pos_x, d_pos_y, d_pos_z,
+            d_pos_x.get(), d_pos_y.get(), d_pos_z.get(),
             0.0, 0.0, 0.0, 1.0,
-            res, 2, d_morton, d_particle_id
+            res, 2, d_morton.get(), d_particle_id.get()
         ),
         std::invalid_argument
     );
@@ -102,9 +90,9 @@ TEST_F(MortonCudaTest, RejectsInvalidResolution) {
 TEST_F(MortonCudaTest, RejectsNegativeSide) {
     EXPECT_THROW(
         computeMortonCodesCUDA(
-            d_pos_x, d_pos_y, d_pos_z,
+            d_pos_x.get(), d_pos_y.get(), d_pos_z.get(),
             0.0, 0.0, 0.0, -2.0,
-            1, 2, d_morton, d_particle_id
+            1, 2, d_morton.get(), d_particle_id.get()
         ),
         std::invalid_argument
     );
@@ -116,9 +104,9 @@ TEST_F(MortonCudaTest, RejectsTooManyParticles) {
 
     EXPECT_THROW(
         computeMortonCodesCUDA(
-            d_pos_x, d_pos_y, d_pos_z,
+            d_pos_x.get(), d_pos_y.get(), d_pos_z.get(),
             0.0, 0.0, 0.0, 1.0, 1, num_part,
-            d_morton, d_particle_id
+            d_morton.get(), d_particle_id.get()
         ),
         std::overflow_error
     );
@@ -127,9 +115,9 @@ TEST_F(MortonCudaTest, RejectsTooManyParticles) {
 TEST_F(MortonCudaTest, RejectsNullPointers) {
     EXPECT_THROW(
         computeMortonCodesCUDA(
-            d_pos_x, d_pos_y, nullptr,
+            d_pos_x.get(), d_pos_y.get(), nullptr,
             0.0, 0.0, 0.0, 1.0, 1, 25,
-            d_morton, d_particle_id
+            d_morton.get(), d_particle_id.get()
         ),
         std::invalid_argument
     );
@@ -179,25 +167,25 @@ TEST_F(MortonCudaTest, Sorts25ParticlesAndPreservesIds) {
     };
     // ==========================================================
 
-    ASSERT_EQ(cudaMemcpy(d_pos_x, x, 25 * sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
-    ASSERT_EQ(cudaMemcpy(d_pos_y, y, 25 * sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
-    ASSERT_EQ(cudaMemcpy(d_pos_z, z, 25 * sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(d_pos_x.get(), x, 25 * sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(d_pos_y.get(), y, 25 * sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
+    ASSERT_EQ(cudaMemcpy(d_pos_z.get(), z, 25 * sizeof(double), cudaMemcpyHostToDevice), cudaSuccess);
 
     computeMortonCodesCUDA(
-        d_pos_x, d_pos_y, d_pos_z,
+        d_pos_x.get(), d_pos_y.get(), d_pos_z.get(),
         0.0, 0.0, 0.0, 1.0, 4, 25,
-        d_morton, d_particle_id
+        d_morton.get(), d_particle_id.get()
     );
 
     std::uint64_t actual_morton[25];
     std::uint32_t actual_particle_id[25];
 
     ASSERT_EQ(
-        cudaMemcpy(actual_morton, d_morton, 25 * sizeof(std::uint64_t), cudaMemcpyDeviceToHost),
+        cudaMemcpy(actual_morton, d_morton.get(), 25 * sizeof(std::uint64_t), cudaMemcpyDeviceToHost),
         cudaSuccess
     );
     ASSERT_EQ(
-        cudaMemcpy(actual_particle_id, d_particle_id, 25 * sizeof(std::uint32_t), cudaMemcpyDeviceToHost),
+        cudaMemcpy(actual_particle_id, d_particle_id.get(), 25 * sizeof(std::uint32_t), cudaMemcpyDeviceToHost),
         cudaSuccess
     );
 
