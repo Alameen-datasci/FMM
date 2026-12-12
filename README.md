@@ -1,6 +1,6 @@
 # FMM
 
-A work-in-progress CUDA-accelerated Fast Multipole Method (FMM) library written in C++ and CUDA. The current implementation builds a particle octree and computes multipole expansions; **The full FMM solver is not yet complete.**
+A work-in-progress CUDA-accelerated **Fast Multipole Method (FMM)** library written in `C++` and `CUDA`. The current implementation includes particle octree construction and multipole-to-multipole (M2M) translation. The complete FMM solver, including the remaining translation and evaluation stages, is still under development.
 
 ## Requirements
 
@@ -41,3 +41,13 @@ fmm.build(expansion_order, particles_per_leaf);
 ## License
 
 This project is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+
+## Contributing
+
+Contributions, technical discussions, constructive criticism, and suggestions are welcome.
+
+If you are interested in contributing, please read the [Contributing Guidelines](CONTRIBUTING.md) before submitting an issue or pull request.
+
+## Security
+
+If you discover a potential security vulnerability, please refer to the [Security Policy](SECURITY.md) for instructions on reporting it privately.
