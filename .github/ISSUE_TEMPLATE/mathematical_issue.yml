@@ -1,0 +1,35 @@
+
+name: Mathematical / Numerical Issue
+description: Report mathematical errors or numerical inaccuracies.
+title: "[MATH/NUMERICAL] "
+labels: ["mathematics", "numerical"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Explain the suspected mathematical or numerical issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: component
+    attributes:
+      label: Affected Component
+      description: For example, spherical harmonics, multipole expansion, or M2M translation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Mathematical Derivation or Evidence
+      description: Include equations, references, or numerical observations.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproducibility
+      description: Include test cases or numerical examples, if available.
