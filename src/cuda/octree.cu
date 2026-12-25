@@ -18,13 +18,13 @@ constexpr int kOctantBits = 3;
 constexpr int kMaxTreeDepth = kMortonBits / kOctantBits;
 constexpr int kBlockSize = 256;
 
-__device__ __forceinline__ int mortonOctantAtDepth(uint64_t code, int depth) {
+__device__ __forceinline__ int mortonOctantAtDepth(std::uint64_t code, int depth) {
     const int shift = kMortonBits - kOctantBits * (depth + 1);
     return static_cast<int>((code >> shift) & 0x7ULL);
 }
 
 __device__ __forceinline__ int lowerBoundOctant(
-    const uint64_t* __restrict__ morton,
+    const std::uint64_t* __restrict__ morton,
     int begin, int end,
     int depth, int target_octant
 ) {
@@ -40,7 +40,7 @@ __device__ __forceinline__ int lowerBoundOctant(
 }
 
 __global__ void splitOctreeLevelKernel(
-    const uint64_t* __restrict__ d_morton,
+    const std::uint64_t* __restrict__ d_morton,
     int* __restrict__ d_node_start,
     int* __restrict__ d_node_count,
     int* __restrict__ d_child_idx,
@@ -102,8 +102,8 @@ __global__ void splitOctreeLevelKernel(
 } // namespace
 
 __host__ void buildTreeCUDA(
-    const uint64_t* d_morton,
-    size_t num_particles,
+    const std::uint64_t* d_morton,
+    std::size_t num_particles,
     int N_crit,
     int* d_node_start, int* d_node_count,
     int* d_child_idx, int* d_node_parent,
